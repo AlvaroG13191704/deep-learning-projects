@@ -1,0 +1,7 @@
+# python virtual environment
+.venv
+__pycache__
+# project vision-model
+vision-model/PlantVillage
+vision-model/best_model_earlystop.pth
+vision-model/plant_diseases_model.pth
