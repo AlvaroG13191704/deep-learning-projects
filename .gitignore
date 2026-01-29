@@ -8,5 +8,6 @@ plant-village-classifier-cnn/plant_diseases_model.pth
 
 # project car-license-fine-tune
 car-license-fine-tune/archive
+car-license-fine-tune/best_model.pth
 car-license-fine-tune/dataset
 car-license-fine-tune/images
