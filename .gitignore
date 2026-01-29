@@ -2,6 +2,11 @@
 .venv
 __pycache__
 # project vision-model
-vision-model/PlantVillage
-vision-model/best_model_earlystop.pth
-vision-model/plant_diseases_model.pth
+plant-village-classifier-cnn/PlantVillage
+plant-village-classifier-cnn/best_model_earlystop.pth
+plant-village-classifier-cnn/plant_diseases_model.pth
+
+# project car-license-fine-tune
+car-license-fine-tune/archive
+car-license-fine-tune/dataset
+car-license-fine-tune/images

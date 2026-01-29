@@ -1,3 +1,5 @@
+from torch.utils.data import Dataset
+from torch.hub import tqdm
 import os
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,7 +14,6 @@ import math
 
 class Denormalize:
     def __init__(self, mean, std):
-
         new_mean = [-m / s for m, s in zip(mean, std)]
         new_std = [1 / s for s in std]
 
@@ -20,6 +21,7 @@ class Denormalize:
 
     def __call__(self, tensor):
         return self.denormalize(tensor)
+
 
 class NestedProgressBar:
     """A handler for nested tqdm progress bars for training and evaluation loops.
@@ -29,6 +31,7 @@ class NestedProgressBar:
     terminal and notebook environments and includes a granularity feature to
     control the number of visual updates for very long processes.
     """
+
     def __init__(
         self,
         total_epochs,
@@ -67,6 +70,7 @@ class NestedProgressBar:
 
         # Import the appropriate tqdm implementation
         from tqdm.auto import tqdm as tqdm_impl
+
         self.tqdm_impl = tqdm_impl
 
         # Store the absolute total counts for epochs and batches
@@ -231,15 +235,29 @@ class NestedProgressBar:
         self.last_epoch_step = -1
         self.last_batch_step = -1
 
-def set_seed(seed: int = 42):
-    """Sets the seed for random number generators for reproducibility."""
+
+def set_seed(seed=42):
+    """
+    Sets the random seed for various libraries to ensure reproducibility.
+
+    Args:
+        seed: The integer value to use as the random seed.
+    """
+    # Set the seed for PyTorch CPU operations
     torch.manual_seed(seed)
-    if torch.backends.mps.is_available():
-        torch.mps.manual_seed(seed)
-    return seed
+    # Set the seed for PyTorch CUDA operations on all GPUs
+    torch.mps.manual_seed(seed)
+    # Set the seed for NumPy's random number generator
+    np.random.seed(seed)
+    # Set the seed for Python's built-in random module
+    random.seed(seed)
+    # Configure CuDNN to use deterministic algorithms
+    torch.backends.cudnn.deterministic = True
+    # Disable the CuDNN benchmark mode, which can be non-deterministic
+    torch.backends.cudnn.benchmark = False
+
 
 def plot_img(img, label=None, info=None, ax=None):
-
     def add_info_text(ax, info):
         ax.text(
             0.5, -0.1, info, transform=ax.transAxes, ha="center", va="top", fontsize=10
@@ -263,6 +281,7 @@ def plot_img(img, label=None, info=None, ax=None):
     if ax is None:
         plt.show()
 
+
 def get_grid(num_rows, num_cols, figsize=(16, 8)):
     fig, axes = plt.subplots(num_rows, num_cols, figsize=figsize)
     if num_rows == 1:
@@ -270,6 +289,7 @@ def get_grid(num_rows, num_cols, figsize=(16, 8)):
     elif num_cols == 1:
         axes = [[ax] for ax in axes]  # Ensure 2D list
     return fig, axes
+
 
 def print_data_folder_structure(root_dir, max_depth=1):
     """Print the folder structure of the dataset directory."""
@@ -281,6 +301,7 @@ def print_data_folder_structure(root_dir, max_depth=1):
     }
     DisplayTree(**config_tree)
 
+
 def explore_extensions(root_dir):
     """Explore and print the file extensions in the dataset directory."""
     extensions = {}
@@ -291,6 +312,7 @@ def explore_extensions(root_dir):
                 extensions[ext] = []
             extensions[ext].append(os.path.join(dirpath, filename))
     return extensions
+
 
 def visual_exploration(dataset, num_rows=2, num_cols=4):
     """Visual exploration of the dataset by displaying random samples in a grid."""
@@ -325,6 +347,7 @@ def visual_exploration(dataset, num_rows=2, num_cols=4):
     # Display the complete grid of images
     plt.show()
 
+
 def visualise_images(loader, grid):
     """
     Visualizes a grid of random images from a dataset, showing one image per class.
@@ -346,7 +369,7 @@ def visualise_images(loader, grid):
     # Iterate through the dataset to populate the class_indices dictionary
     for idx, target in enumerate(dataset_to_show.targets):
         class_indices[target].append(idx)
-        
+
     # Get the list of class names from the dataset
     class_names = dataset_to_show.classes
 
@@ -357,45 +380,82 @@ def visualise_images(loader, grid):
     for i, ax in enumerate(axes.flat):
         # If the current index is out of bounds, turn off the subplot axis
         if i >= num_images_to_show or i >= len(class_names):
-            ax.axis('off')
+            ax.axis("off")
             continue
-            
+
         # Set the class label based on the current iteration index
         class_label = i
-        
+
         # Get the list of image indices for the current class
         indices_for_class = class_indices[class_label]
         # If there are no images for this class, turn off the subplot axis
         if not indices_for_class:
-            ax.axis('off')
+            ax.axis("off")
             continue
 
         # Choose a random image index from the list for the current class
         random_image_index = random.choice(indices_for_class)
-        
+
         # Retrieve the image tensor and its corresponding label from the dataset
         image_tensor, _ = dataset_to_show[random_image_index]
-        
+
         # Convert the tensor to a NumPy array and transpose dimensions for display
         img_to_display = image_tensor.numpy().transpose((1, 2, 0))
-        
+
         # Rescale the pixel values from the normalized range to [0, 1] for proper visualization
         min_val = img_to_display.min()
         max_val = img_to_display.max()
         img_to_display = (img_to_display - min_val) / (max_val - min_val)
-        
+
         # Get the name of the class corresponding to the class label
         class_name = class_names[class_label]
-        
+
         # Display the image on the current subplot
         ax.imshow(img_to_display)
-        
+
         # Set the title of the subplot to the capitalized class name
         ax.set_title(class_name.capitalize(), fontsize=16)
         # Turn off the axis for a cleaner look
-        ax.axis('off')
+        ax.axis("off")
 
     # Adjust subplot parameters for a tight layout
     plt.tight_layout(rect=[0, 0.03, 1, 0.95])
     # Display the plot
     plt.show()
+
+
+## NEW METHODS
+
+
+def get_mean_std(dataset: Dataset) -> tuple:
+    """Calculate the mean and standard deviation of a dataset."""
+    preprocess = transforms.Compose(
+        [transforms.Resize((256, 256)), transforms.ToTensor()]
+    )
+
+    total_pixels = 0
+    sum_pixels = torch.zeros(3)
+
+    mean_loader = tqdm(dataset, desc="Calculating mean")
+
+    for img, _ in mean_loader:
+        img_tensor = preprocess(img)
+        pixels = img_tensor.view(3, -1)
+        sum_pixels += pixels.sum(dim=1)
+        total_pixels += pixels.size(1)
+
+    mean = sum_pixels / total_pixels
+
+    sum_squared_diff = torch.zeros(3)
+
+    std_loader = tqdm(dataset, desc="Calculating std")
+
+    for img, _ in std_loader:
+        img_tensor = preprocess(img)
+        pixels = img_tensor.view(3, -1)
+        diff = pixels - mean.unsqueeze(1)
+        sum_squared_diff += (diff**2).sum(dim=1)
+
+    std = torch.sqrt(sum_squared_diff / total_pixels)
+
+    return mean, std
